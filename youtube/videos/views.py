@@ -1,14 +1,28 @@
-from django.shortcuts import render
+from django.shortcuts import render,get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
 from .models import Video
 from .forms import VideoUploadForm
-from .imagekit_client import upload_video,upload_thumbnail
+from .imagekit_client import upload_video,upload_thumbnail,delete_video
 
 # Create your views here.
 
+
+def video_detail(request,video_id):
+    videos = get_object_or_404(Video.objects.select_related("user"),id=video_id)
+    return render(request,template_name="videos/detail.html",context={"video":videos})
+
+
+
+def video_list(request):
+    videos = Video.objects.all()
+    return render(request,template_name="videos/list.html",context={"videos":videos})
+
+def channel_videos(request,username):
+    videos = Video.objects.filter(user__username=username)
+    return render(request,template_name="videos/channel.html",context={"videos":videos,"channel_name":username})
 
 
 @login_required
@@ -65,3 +79,19 @@ def video_upload(request):
 @login_required
 def video_upload_page(request):
     return render(request,template_name="videos/upload.html",context={"form" : VideoUploadForm()})
+
+
+@login_required
+@require_POST
+def delete_video(request,video_id):
+    video = get_object_or_404(Video,id=video_id,user=request.user)
+
+    print(video,"before ")
+    try:
+        delete_video(video.file_id)
+        print("after")
+    except Exception as e:
+        print(e)
+        pass
+    video.delete()
+    return JsonResponse({"success":True})
